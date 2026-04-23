@@ -1,3 +1,7 @@
+// Vendored from: https://github.com/nicktomlin/readern/tree/main
+// Based on: Mozilla Readability (Arc90)
+// Pinned at commit used during initial integration — update manually.
+
 /*
  * Copyright (c) 2010 Arc90 Inc
  *

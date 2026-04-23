@@ -41,7 +41,11 @@ async function onToggle() {
 }
 
 function save(patch) {
-  browser.storage.local.set(patch);
+  const allowed = {};
+  if ("intensity" in patch) allowed.intensity = clamp(Number(patch.intensity) || 0.45, 0.3, 0.6);
+  if ("theme" in patch && ["paper", "neutral", "night"].includes(patch.theme)) allowed.theme = patch.theme;
+  if ("fontSize" in patch && ["small", "medium", "large"].includes(patch.fontSize)) allowed.fontSize = patch.fontSize;
+  if (Object.keys(allowed).length) browser.storage.local.set(allowed);
 }
 
 function clamp(n, lo, hi) {

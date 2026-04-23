@@ -1,22 +1,21 @@
 // Bionic Reader — content script.
 // Idempotent: on each injection, toggles overlay. Uses Shadow DOM for style
 // isolation from the host page. Readability is assumed to already be present
-// on `window` (injected by background.js before this script).
+// (injected by background.js before this script in the isolated world).
 
 (() => {
-  const STATE_KEY = "__bionicReaderState";
-  const OVERLAY_HOST_ID = "__bionic-reader-host";
+  const HOST_ATTR = "data-bionic-reader";
+  const VALID_THEMES = new Set(["paper", "neutral", "night"]);
+  const VALID_SIZES = new Set(["small", "medium", "large"]);
 
   // ---------- Toggle ----------
-  const existing = window[STATE_KEY];
-  if (existing && existing.host && existing.host.isConnected) {
-    existing.close();
+  // Discover existing overlay via data attribute (no fixed ID to reduce
+  // fingerprinting surface). If present, close and return.
+  const existing = document.querySelector(`[${HOST_ATTR}]`);
+  if (existing) {
+    closeOverlay(existing);
     return;
   }
-
-  // Remove any orphaned host (paranoia, e.g. after navigation)
-  const orphan = document.getElementById(OVERLAY_HOST_ID);
-  if (orphan) orphan.remove();
 
   // ---------- Extract article ----------
   let article = null;
@@ -36,38 +35,45 @@
   browser.storage.local
     .get({ intensity: 0.45, theme: "paper", fontSize: "medium" })
     .then((settings) => {
-      const { host, close } = renderOverlay(article, settings);
-      document.documentElement.appendChild(host);
+      // Validate theme and fontSize against whitelists.
+      const theme = VALID_THEMES.has(settings.theme) ? settings.theme : "paper";
+      const fontSize = VALID_SIZES.has(settings.fontSize) ? settings.fontSize : "medium";
+      const validSettings = { intensity: settings.intensity, theme, fontSize };
 
+      const { host } = renderOverlay(article, validSettings);
+
+      // Store previous overflow for restoration on close.
       const prevOverflow = document.documentElement.style.overflow;
+      host.setAttribute(HOST_ATTR, "");
+      host.setAttribute("data-prev-overflow", prevOverflow || "");
+      document.documentElement.appendChild(host);
       document.documentElement.style.overflow = "hidden";
 
-      const escHandler = (e) => {
+      document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-          e.stopPropagation();
-          close();
+          const h = document.querySelector(`[${HOST_ATTR}]`);
+          if (h) {
+            e.stopPropagation();
+            closeOverlay(h);
+          }
         }
-      };
-      document.addEventListener("keydown", escHandler, true);
-
-      window[STATE_KEY] = {
-        host,
-        close: () => {
-          host.remove();
-          document.documentElement.style.overflow = prevOverflow;
-          document.removeEventListener("keydown", escHandler, true);
-          window[STATE_KEY] = null;
-        }
-      };
+      }, true);
     });
+
+
+  // ---------- Close helper ----------
+  function closeOverlay(host) {
+    const prevOverflow = host.getAttribute("data-prev-overflow");
+    host.remove();
+    document.documentElement.style.overflow = prevOverflow ?? "";
+  }
 
 
   // ================= Helpers =================
 
   function renderOverlay(article, settings) {
     const host = document.createElement("div");
-    host.id = OVERLAY_HOST_ID;
-    // Strongly neutralize the host element against page CSS.
+    // No fixed ID — discovered via data attribute to reduce fingerprinting.
     host.style.cssText = [
       "all: initial",
       "position: fixed",
@@ -81,8 +87,8 @@
 
     const scrim = document.createElement("div");
     scrim.className = "scrim";
-    scrim.setAttribute("data-theme", settings.theme || "paper");
-    scrim.setAttribute("data-size", settings.fontSize || "medium");
+    scrim.setAttribute("data-theme", settings.theme);
+    scrim.setAttribute("data-size", settings.fontSize);
 
     const sheet = document.createElement("article");
     sheet.className = "sheet";
@@ -90,7 +96,7 @@
     const closeBtn = document.createElement("button");
     closeBtn.className = "close";
     closeBtn.setAttribute("aria-label", "Close reader");
-    closeBtn.textContent = "×";
+    closeBtn.textContent = "\u00d7";
 
     const kicker = document.createElement("div");
     kicker.className = "kicker";
@@ -108,7 +114,7 @@
       const mins = Math.max(1, Math.round(article.length / 1100));
       bylineBits.push(`${mins} min read`);
     }
-    byline.textContent = bylineBits.join("  ·  ");
+    byline.textContent = bylineBits.join("  \u00b7  ");
 
     const content = document.createElement("div");
     content.className = "content";
@@ -128,13 +134,16 @@
 
     shadow.append(style, scrim);
 
-    const close = () => window[STATE_KEY] && window[STATE_KEY].close();
-    closeBtn.addEventListener("click", close);
+    const doClose = () => {
+      const h = document.querySelector(`[${HOST_ATTR}]`);
+      if (h) closeOverlay(h);
+    };
+    closeBtn.addEventListener("click", doClose);
     scrim.addEventListener("click", (e) => {
-      if (e.target === scrim) close();
+      if (e.target === scrim) doClose();
     });
 
-    return { host, close };
+    return { host };
   }
 
   function parseHtmlToFragment(htmlString) {
@@ -149,14 +158,32 @@
   }
 
   function stripUnwanted(fragment) {
-    // Readability already removes scripts etc., but belt-and-braces.
-    fragment.querySelectorAll("script, style, noscript, iframe, object, embed").forEach((n) => n.remove());
-    // Neutralize any inline event handlers.
+    // Remove dangerous elements (Readability already strips most, belt-and-braces).
+    fragment
+      .querySelectorAll("script, style, noscript, iframe, object, embed, base, form")
+      .forEach((n) => n.remove());
+
+    // Neutralize inline event handlers.
     fragment.querySelectorAll("*").forEach((el) => {
       for (const name of [...el.getAttributeNames()]) {
         if (name.startsWith("on")) el.removeAttribute(name);
       }
     });
+
+    // Sanitize dangerous URI schemes in links and media.
+    const dangerousUri = /^\s*(javascript|data|vbscript):/i;
+    fragment
+      .querySelectorAll("[href], [src], [action], [formaction], [xlink\\:href]")
+      .forEach((el) => {
+        for (const attr of ["href", "src", "action", "formaction"]) {
+          const val = el.getAttribute(attr);
+          if (val && dangerousUri.test(val)) el.removeAttribute(attr);
+        }
+        const xlink = el.getAttributeNS("http://www.w3.org/1999/xlink", "href");
+        if (xlink && dangerousUri.test(xlink)) {
+          el.removeAttributeNS("http://www.w3.org/1999/xlink", "href");
+        }
+      });
   }
 
 
