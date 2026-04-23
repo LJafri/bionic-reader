@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Bionic Reader",
+  "version": "0.1.0",
+  "description": "One-click reader mode with bionic-style letter-head bolding applied to the extracted article.",
+
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "bionic-reader@al.local",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+
+  "permissions": ["activeTab", "scripting", "storage"],
+
+  "action": {
+    "default_icon": {
+      "48": "icons/icon.svg",
+      "96": "icons/icon.svg"
+    },
+    "default_title": "Bionic Reader (Alt+Shift+B)",
+    "default_popup": "popup/popup.html"
+  },
+
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+
+  "background": {
+    "scripts": ["background.js"]
+  },
+
+  "commands": {
+    "toggle-reader": {
+      "suggested_key": {
+        "default": "Alt+Shift+B"
+      },
+      "description": "Toggle bionic reader on the current tab"
+    }
+  }
+}

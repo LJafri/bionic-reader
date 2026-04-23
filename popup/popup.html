@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bionic Reader</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <span class="logo"><b>Bi</b>onic <b>Rea</b>der</span>
+  </header>
+
+  <button id="toggle" class="primary">Transform this page</button>
+
+  <div class="controls">
+    <label class="row">
+      <span class="label">Intensity</span>
+      <input type="range" id="intensity" min="30" max="60" step="1">
+      <output id="intensity-val">45%</output>
+    </label>
+
+    <label class="row">
+      <span class="label">Theme</span>
+      <select id="theme">
+        <option value="paper">Paper</option>
+        <option value="neutral">Neutral</option>
+        <option value="night">Night</option>
+      </select>
+    </label>
+
+    <label class="row">
+      <span class="label">Font size</span>
+      <select id="fontSize">
+        <option value="small">Small</option>
+        <option value="medium">Medium</option>
+        <option value="large">Large</option>
+      </select>
+    </label>
+  </div>
+
+  <footer class="hint">
+    Shortcut: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>. <kbd>Esc</kbd> to close.
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

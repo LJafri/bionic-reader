@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <radialGradient id="paper" cx="30%" cy="25%" r="90%">
+      <stop offset="0%" stop-color="#fbf3df"/>
+      <stop offset="100%" stop-color="#efe3c3"/>
+    </radialGradient>
+  </defs>
+  <rect width="96" height="96" rx="18" fill="url(#paper)" stroke="#c9bfa8" stroke-width="1.5"/>
+  <!-- The left half of the B is heavy ink, the right half is thin/muted.
+       Suggests letter-head bolding at a glance. -->
+  <g font-family="Georgia, 'Newsreader', serif" font-weight="900" font-size="72">
+    <text x="22" y="70" fill="#1a1510">B</text>
+    <text x="22" y="70" fill="#c03221" clip-path="inset(0 50% 0 0)">B</text>
+  </g>
+</svg>
